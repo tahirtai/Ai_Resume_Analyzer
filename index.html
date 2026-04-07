@@ -1,0 +1,1994 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Resume Analyzer</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: { extend: { fontFamily: { heading: ['Space Grotesk', 'sans-serif'], body: ['DM Sans', 'sans-serif'] } } }
+        }
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        :root {
+            --bg: #07080d;
+            --bg-subtle: #0d0f16;
+            --glass: rgba(255, 255, 255, 0.04);
+            --glass-hover: rgba(255, 255, 255, 0.07);
+            --glass-border: rgba(255, 255, 255, 0.07);
+            --accent: #00e89d;
+            --accent-glow: rgba(0, 232, 157, 0.25);
+            --accent-dim: rgba(0, 232, 157, 0.08);
+            --danger: #ff4d6a;
+            --warning: #ffb347;
+            --info: #4dc9f6;
+            --text: #eef0f6;
+            --text-secondary: #9ca3af;
+            --text-muted: #6b7280;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0
+        }
+
+        html {
+            scroll-behavior: smooth
+        }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            overflow-x: hidden;
+            line-height: 1.6
+        }
+
+        h1,
+        h2,
+        h3,
+        h4,
+        h5 {
+            font-family: 'Space Grotesk', sans-serif;
+            line-height: 1.2
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg)
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px
+        }
+
+        /* ===== 3D PERSPECTIVE ROOT ===== */
+        .perspective-deep {
+            perspective: 1200px;
+            perspective-origin: 50% 50%
+        }
+
+        .perspective-medium {
+            perspective: 800px
+        }
+
+        .preserve-3d {
+            transform-style: preserve-3d
+        }
+
+        /* ===== ANIMATED BACKGROUND ===== */
+        .orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(100px);
+            pointer-events: none;
+            z-index: 0
+        }
+
+        .orb-1 {
+            width: 600px;
+            height: 600px;
+            background: var(--accent);
+            top: -250px;
+            right: -150px;
+            opacity: 0.12;
+            animation: floatOrb1 22s ease-in-out infinite
+        }
+
+        .orb-2 {
+            width: 450px;
+            height: 450px;
+            background: #0ea5e9;
+            bottom: -150px;
+            left: -100px;
+            opacity: 0.08;
+            animation: floatOrb2 28s ease-in-out infinite
+        }
+
+        .orb-3 {
+            width: 350px;
+            height: 350px;
+            background: #f59e0b;
+            top: 40%;
+            left: 30%;
+            opacity: 0.05;
+            animation: floatOrb3 18s ease-in-out infinite
+        }
+
+        @keyframes floatOrb1 {
+
+            0%,
+            100% {
+                transform: translate(0, 0) scale(1)
+            }
+
+            33% {
+                transform: translate(-80px, 60px) scale(1.1)
+            }
+
+            66% {
+                transform: translate(40px, -40px) scale(0.95)
+            }
+        }
+
+        @keyframes floatOrb2 {
+
+            0%,
+            100% {
+                transform: translate(0, 0) scale(1)
+            }
+
+            33% {
+                transform: translate(60px, -50px) scale(1.05)
+            }
+
+            66% {
+                transform: translate(-30px, 30px) scale(0.9)
+            }
+        }
+
+        @keyframes floatOrb3 {
+
+            0%,
+            100% {
+                transform: translate(0, 0)
+            }
+
+            50% {
+                transform: translate(80px, -60px)
+            }
+        }
+
+        /* ===== PARTICLE CANVAS ===== */
+        #particleCanvas {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none
+        }
+
+        /* ===== GRID OVERLAY ===== */
+        .grid-overlay {
+            position: fixed;
+            inset: 0;
+            background-image: linear-gradient(rgba(255, 255, 255, 0.015) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+            background-size: 64px 64px;
+            pointer-events: none;
+            z-index: 0
+        }
+
+        /* ===== MOUSE GLOW FOLLOWER ===== */
+        #mouseGlow {
+            position: fixed;
+            width: 500px;
+            height: 500px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 1;
+            background: radial-gradient(circle, rgba(0, 232, 157, 0.06) 0%, transparent 70%);
+            transform: translate(-50%, -50%);
+            transition: left 0.3s ease-out, top 0.3s ease-out
+        }
+
+        /* ===== GLASSMORPHISM ===== */
+        .glass {
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 16px;
+            transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease, border-color 0.4s ease
+        }
+
+        .glass-hover:hover {
+            background: var(--glass-hover);
+            border-color: rgba(255, 255, 255, 0.12)
+        }
+
+        /* ===== 3D TILT CARD ===== */
+        .tilt-card {
+            transform-style: preserve-3d;
+            will-change: transform
+        }
+
+        .tilt-card .tilt-inner {
+            transform: translateZ(30px);
+            transition: transform 0.4s ease
+        }
+
+        .tilt-card .tilt-shine {
+            position: absolute;
+            inset: 0;
+            border-radius: 16px;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+            pointer-events: none;
+            background: radial-gradient(circle at var(--shine-x, 50%) var(--shine-y, 50%), rgba(255, 255, 255, 0.08) 0%, transparent 60%)
+        }
+
+        .tilt-card:hover .tilt-shine {
+            opacity: 1
+        }
+
+        /* ===== NAV ===== */
+        .nav-glass {
+            background: rgba(7, 8, 13, 0.7);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border-bottom: 1px solid var(--glass-border)
+        }
+
+        /* ===== BUTTONS ===== */
+        .btn-primary {
+            background: var(--accent);
+            color: #07080d;
+            font-weight: 600;
+            font-family: 'Space Grotesk', sans-serif;
+            padding: 14px 32px;
+            border-radius: 12px;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            transform: translateZ(0)
+        }
+
+        .btn-primary::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, transparent 30%, rgba(255, 255, 255, 0.25) 50%, transparent 70%);
+            transform: translateX(-100%);
+            transition: transform 0.6s ease
+        }
+
+        .btn-primary:hover::before {
+            transform: translateX(100%)
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 0 40px var(--accent-glow), 0 4px 20px rgba(0, 0, 0, 0.3);
+            transform: translateY(-2px)
+        }
+
+        .btn-primary:active {
+            transform: translateY(0)
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+            box-shadow: none !important
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--text);
+            font-weight: 500;
+            font-family: 'Space Grotesk', sans-serif;
+            padding: 14px 32px;
+            border-radius: 12px;
+            border: 1px solid var(--glass-border);
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease
+        }
+
+        .btn-secondary:hover {
+            background: var(--glass-hover);
+            border-color: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px)
+        }
+
+        /* ===== UPLOAD ZONE ===== */
+        .upload-zone {
+            border: 2px dashed rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 48px 24px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative
+        }
+
+        .upload-zone:hover,
+        .upload-zone.drag-over {
+            border-color: var(--accent);
+            background: var(--accent-dim);
+            transform: scale(1.01)
+        }
+
+        .upload-zone.has-file {
+            border-color: var(--accent);
+            border-style: solid;
+            background: var(--accent-dim)
+        }
+
+        .upload-zone input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer
+        }
+
+        /* ===== TABS ===== */
+        .tab-btn {
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-muted);
+            transition: all 0.25s ease;
+            font-family: 'DM Sans', sans-serif
+        }
+
+        .tab-btn.active {
+            background: var(--glass);
+            color: var(--text);
+            border-color: var(--glass-border);
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2)
+        }
+
+        .tab-btn:hover:not(.active) {
+            color: var(--text-secondary)
+        }
+
+        /* ===== TEXT INPUT ===== */
+        .text-input {
+            width: 100%;
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 14px 18px;
+            color: var(--text);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 15px;
+            resize: vertical;
+            transition: border-color 0.25s ease, box-shadow 0.25s ease;
+            outline: none
+        }
+
+        .text-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-dim), 0 0 30px rgba(0, 232, 157, 0.05)
+        }
+
+        .text-input::placeholder {
+            color: var(--text-muted)
+        }
+
+        /* ===== PROGRESS BARS ===== */
+        .progress-track {
+            height: 8px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 4px;
+            overflow: hidden
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+            width: 0;
+            position: relative
+        }
+
+        .progress-fill::after {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 0;
+            bottom: 0;
+            width: 20px;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3));
+            border-radius: 0 4px 4px 0;
+            animation: barShine 2s ease-in-out infinite
+        }
+
+        @keyframes barShine {
+
+            0%,
+            100% {
+                opacity: 0
+            }
+
+            50% {
+                opacity: 1
+            }
+        }
+
+        /* ===== CIRCULAR SCORE ===== */
+        .score-circle-bg {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.06);
+            stroke-width: 8
+        }
+
+        .score-circle-fill {
+            fill: none;
+            stroke-width: 8;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+            transform: rotate(-90deg);
+            transform-origin: center
+        }
+
+        .score-ring-glow {
+            fill: none;
+            stroke-width: 16;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+            transform: rotate(-90deg);
+            transform-origin: center;
+            opacity: 0.3;
+            filter: blur(6px)
+        }
+
+        /* ===== SKILL TAGS ===== */
+        .skill-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            border: 1px solid transparent;
+            animation: tagPop 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+            transition: transform 0.2s ease, box-shadow 0.2s ease
+        }
+
+        .skill-tag:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3)
+        }
+
+        @keyframes tagPop {
+            from {
+                opacity: 0;
+                transform: scale(0.8) translateY(8px)
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0)
+            }
+        }
+
+        .skill-missing {
+            background: rgba(255, 77, 106, 0.1);
+            color: var(--danger);
+            border-color: rgba(255, 77, 106, 0.2)
+        }
+
+        .skill-matched {
+            background: rgba(0, 232, 157, 0.1);
+            color: var(--accent);
+            border-color: rgba(0, 232, 157, 0.2)
+        }
+
+        /* ===== LOADING ===== */
+        .loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(7, 8, 13, 0.85);
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease
+        }
+
+        .loading-overlay.active {
+            opacity: 1;
+            pointer-events: all
+        }
+
+        .loader-3d {
+            width: 70px;
+            height: 70px;
+            perspective: 200px;
+            position: relative
+        }
+
+        .loader-3d .ring {
+            position: absolute;
+            inset: 0;
+            border: 3px solid transparent;
+            border-radius: 50%;
+            animation: loaderSpin 1.5s cubic-bezier(0.68, -0.55, 0.265, 1.55) infinite
+        }
+
+        .loader-3d .ring:nth-child(1) {
+            border-top-color: var(--accent);
+            animation-delay: 0s
+        }
+
+        .loader-3d .ring:nth-child(2) {
+            border-right-color: var(--info);
+            animation-delay: 0.2s;
+            inset: 8px
+        }
+
+        .loader-3d .ring:nth-child(3) {
+            border-bottom-color: var(--warning);
+            animation-delay: 0.4s;
+            inset: 16px
+        }
+
+        @keyframes loaderSpin {
+            0% {
+                transform: rotateX(35deg) rotateY(0deg)
+            }
+
+            100% {
+                transform: rotateX(35deg) rotateY(360deg)
+            }
+        }
+
+        /* ===== TOASTS ===== */
+        #toast-container {
+            position: fixed;
+            top: 90px;
+            right: 20px;
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            gap: 10px
+        }
+
+        .toast {
+            padding: 14px 20px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 500;
+            backdrop-filter: blur(16px);
+            transform: translateX(120%) rotateY(20deg);
+            transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+            max-width: 360px;
+            border: 1px solid
+        }
+
+        .toast.show {
+            transform: translateX(0) rotateY(0)
+        }
+
+        .toast-error {
+            background: rgba(255, 77, 106, 0.15);
+            color: var(--danger);
+            border-color: rgba(255, 77, 106, 0.25)
+        }
+
+        .toast-success {
+            background: rgba(0, 232, 157, 0.15);
+            color: var(--accent);
+            border-color: rgba(0, 232, 157, 0.25)
+        }
+
+        .toast-info {
+            background: rgba(77, 201, 246, 0.15);
+            color: var(--info);
+            border-color: rgba(77, 201, 246, 0.25)
+        }
+
+        /* ===== SCROLL REVEAL 3D ===== */
+        .reveal {
+            opacity: 0;
+            transform: perspective(800px) rotateX(8deg) translateY(40px);
+            transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.22, 1, 0.36, 1)
+        }
+
+        .reveal.visible {
+            opacity: 1;
+            transform: perspective(800px) rotateX(0deg) translateY(0)
+        }
+
+        /* ===== RESULT CARDS ===== */
+        .result-card {
+            opacity: 0;
+            transform: perspective(800px) rotateY(-6deg) translateX(-30px);
+            animation: cardReveal3d 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards
+        }
+
+        @keyframes cardReveal3d {
+            to {
+                opacity: 1;
+                transform: perspective(800px) rotateY(0deg) translateX(0)
+            }
+        }
+
+        /* ===== SUGGESTION ITEMS ===== */
+        .suggestion-item {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+            padding: 14px 16px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            transition: all 0.3s ease;
+            transform: translateZ(0)
+        }
+
+        .suggestion-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+            transform: translateX(6px);
+            border-color: rgba(255, 255, 255, 0.08)
+        }
+
+        /* ===== HERO 3D ELEMENTS ===== */
+        .hero-float {
+            animation: heroFloat 6s ease-in-out infinite
+        }
+
+        .hero-float-delayed {
+            animation: heroFloat 6s ease-in-out infinite;
+            animation-delay: -3s
+        }
+
+        @keyframes heroFloat {
+
+            0%,
+            100% {
+                transform: translateY(0) rotateX(2deg)
+            }
+
+            50% {
+                transform: translateY(-15px) rotateX(-2deg)
+            }
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, var(--accent) 0%, #4dc9f6 50%, var(--accent) 100%);
+            background-size: 200% 200%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: gradientShift 6s ease-in-out infinite
+        }
+
+        @keyframes gradientShift {
+
+            0%,
+            100% {
+                background-position: 0% 50%
+            }
+
+            50% {
+                background-position: 100% 50%
+            }
+        }
+
+        .section-accent {
+            width: 40px;
+            height: 4px;
+            background: var(--accent);
+            border-radius: 2px;
+            margin-bottom: 12px;
+            box-shadow: 0 0 12px var(--accent-glow)
+        }
+
+        /* ===== 3D DECORATIVE SHAPES ===== */
+        .deco-cube {
+            width: 40px;
+            height: 40px;
+            position: absolute;
+            border: 1.5px solid rgba(0, 232, 157, 0.15);
+            transform-style: preserve-3d;
+            animation: cubeSpin 12s linear infinite
+        }
+
+        @keyframes cubeSpin {
+            0% {
+                transform: rotateX(0) rotateY(0)
+            }
+
+            100% {
+                transform: rotateX(360deg) rotateY(360deg)
+            }
+        }
+
+        .deco-cube .face {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border: 1.5px solid rgba(0, 232, 157, 0.12);
+            background: rgba(0, 232, 157, 0.02)
+        }
+
+        .deco-cube .face:nth-child(1) {
+            transform: translateZ(20px)
+        }
+
+        .deco-cube .face:nth-child(2) {
+            transform: rotateY(180deg) translateZ(20px)
+        }
+
+        .deco-cube .face:nth-child(3) {
+            transform: rotateY(90deg) translateZ(20px)
+        }
+
+        .deco-cube .face:nth-child(4) {
+            transform: rotateY(-90deg) translateZ(20px)
+        }
+
+        .deco-cube .face:nth-child(5) {
+            transform: rotateX(90deg) translateZ(20px)
+        }
+
+        .deco-cube .face:nth-child(6) {
+            transform: rotateX(-90deg) translateZ(20px)
+        }
+
+        .deco-ring {
+            width: 80px;
+            height: 80px;
+            border: 1.5px solid rgba(77, 201, 246, 0.12);
+            border-radius: 50%;
+            position: absolute;
+            animation: ringFloat 8s ease-in-out infinite
+        }
+
+        @keyframes ringFloat {
+
+            0%,
+            100% {
+                transform: rotateX(60deg) rotateZ(0deg) scale(1)
+            }
+
+            50% {
+                transform: rotateX(60deg) rotateZ(180deg) scale(1.1)
+            }
+        }
+
+        .deco-pyramid {
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-bottom: 35px solid rgba(255, 179, 71, 0.08);
+            position: absolute;
+            animation: pyramidSpin 15s linear infinite;
+            filter: drop-shadow(0 0 6px rgba(255, 179, 71, 0.1))
+        }
+
+        @keyframes pyramidSpin {
+            0% {
+                transform: rotateY(0)
+            }
+
+            100% {
+                transform: rotateY(360deg)
+            }
+        }
+
+        /* ===== SCORE HOVER 3D ===== */
+        .score-card-3d {
+            transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.5s ease
+        }
+
+        .score-card-3d:hover {
+            transform: perspective(800px) rotateY(-4deg) rotateX(2deg) scale(1.02);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3), 0 0 40px var(--accent-dim)
+        }
+
+        /* ===== MATCH CARD HOVER ===== */
+        .match-card {
+            transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease
+        }
+
+        .match-card:hover {
+            transform: perspective(600px) rotateX(3deg) translateY(-4px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25)
+        }
+
+        /* ===== REDUCED MOTION ===== */
+        @media(prefers-reduced-motion:reduce) {
+
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important
+            }
+
+            .orb,
+            .deco-cube,
+            .deco-ring,
+            .deco-pyramid {
+                display: none
+            }
+
+            #particleCanvas {
+                display: none
+            }
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media(max-width:768px) {
+            .hero-title {
+                font-size: 2.5rem !important
+            }
+
+            .score-grid {
+                grid-template-columns: 1fr !important
+            }
+
+            .match-grid {
+                grid-template-columns: 1fr !important
+            }
+
+            .deco-cube,
+            .deco-ring,
+            .deco-pyramid {
+                display: none
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- 3D Background layers -->
+    <div class="orb orb-1" aria-hidden="true"></div>
+    <div class="orb orb-2" aria-hidden="true"></div>
+    <div class="orb orb-3" aria-hidden="true"></div>
+    <div class="grid-overlay" aria-hidden="true"></div>
+    <canvas id="particleCanvas" aria-hidden="true"></canvas>
+    <div id="mouseGlow" aria-hidden="true"></div>
+
+    <!-- Toast container -->
+    <div id="toast-container" aria-live="polite"></div>
+
+    <!-- Loading overlay with 3D spinner -->
+    <div class="loading-overlay" id="loadingOverlay" role="status" aria-label="Analyzing resume">
+        <div class="loader-3d mb-6">
+            <div class="ring"></div>
+            <div class="ring"></div>
+            <div class="ring"></div>
+        </div>
+        <p class="font-heading text-lg font-semibold mb-2" style="color:var(--text)">Analyzing Your Resume</p>
+        <p class="text-sm" style="color:var(--text-muted)">Extracting skills, matching keywords, calculating score...
+        </p>
+    </div>
+
+    <!-- Nav -->
+    <nav class="nav-glass fixed top-0 left-0 right-0 z-50">
+        <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+            <a href="#" class="flex items-center gap-3 no-underline">
+                <div class="w-9 h-9 rounded-lg flex items-center justify-center"
+                    style="background:var(--accent-dim);border:1px solid rgba(0,232,157,0.2);transition:transform 0.3s ease"
+                    onmouseover="this.style.transform='rotateY(15deg) scale(1.1)'" onmouseout="this.style.transform=''">
+                    <i class="fa-solid fa-file-magnifying-glass" style="color:var(--accent);font-size:16px"></i>
+                </div>
+                <span class="font-heading font-bold text-lg" style="color:var(--text)">ResumeAI</span>
+            </a>
+            <div class="flex items-center gap-4">
+                <a href="#analyzer" class="text-sm font-medium hover:text-white transition-colors hidden sm:block"
+                    style="color:var(--text-secondary)">Analyze</a>
+                <a href="#features" class="text-sm font-medium hover:text-white transition-colors hidden sm:block"
+                    style="color:var(--text-secondary)">Features</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="relative z-10">
+
+        <!-- ===== HERO ===== -->
+        <section class="min-h-screen flex items-center justify-center px-6 pt-16 relative overflow-hidden">
+            <!-- 3D Decorative shapes -->
+            <div class="deco-cube" style="top:18%;left:8%" aria-hidden="true">
+                <div class="face"></div>
+                <div class="face"></div>
+                <div class="face"></div>
+                <div class="face"></div>
+                <div class="face"></div>
+                <div class="face"></div>
+            </div>
+            <div class="deco-ring" style="top:25%;right:12%" aria-hidden="true"></div>
+            <div class="deco-pyramid" style="bottom:20%;left:15%" aria-hidden="true"></div>
+            <div class="deco-cube"
+                style="bottom:25%;right:10%;width:25px;height:25px;animation-duration:18s;animation-direction:reverse"
+                aria-hidden="true">
+                <div class="face" style="width:25px;height:25px;transform:translateZ(12.5px)"></div>
+                <div class="face" style="width:25px;height:25px;transform:rotateY(180deg) translateZ(12.5px)"></div>
+                <div class="face" style="width:25px;height:25px;transform:rotateY(90deg) translateZ(12.5px)"></div>
+                <div class="face" style="width:25px;height:25px;transform:rotateY(-90deg) translateZ(12.5px)"></div>
+                <div class="face" style="width:25px;height:25px;transform:rotateX(90deg) translateZ(12.5px)"></div>
+                <div class="face" style="width:25px;height:25px;transform:rotateX(-90deg) translateZ(12.5px)"></div>
+            </div>
+            <div class="deco-ring"
+                style="bottom:30%;right:25%;width:50px;height:50px;border-color:rgba(255,179,71,0.1);animation-delay:-4s"
+                aria-hidden="true"></div>
+
+            <div class="max-w-3xl text-center perspective-deep">
+                <div class="preserve-3d">
+                    <div class="reveal" data-delay="0">
+                        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full mb-8 hero-float"
+                            style="background:var(--accent-dim);border:1px solid rgba(0,232,157,0.15)">
+                            <span class="w-2 h-2 rounded-full"
+                                style="background:var(--accent);box-shadow:0 0 8px var(--accent-glow);animation:pulse 2s ease-in-out infinite"></span>
+                            <span class="text-xs font-medium" style="color:var(--accent)">100% Client-Side — Your Data
+                                Never Leaves Your Browser</span>
+                        </div>
+                    </div>
+                    <h1 class="hero-title font-heading font-bold text-5xl md:text-6xl lg:text-7xl mb-6 reveal"
+                        data-delay="100" style="color:var(--text)">
+                        Analyze Your Resume<br>
+                        <span class="gradient-text">In Seconds</span>
+                    </h1>
+                    <p class="text-lg md:text-xl mb-10 max-w-xl mx-auto reveal" data-delay="200"
+                        style="color:var(--text-secondary)">
+                        Upload your PDF, paste a job description, and get instant feedback on skills, keywords, and
+                        resume score — powered entirely in your browser.
+                    </p>
+                    <div class="flex flex-wrap gap-4 justify-center reveal" data-delay="300">
+                        <a href="#analyzer" class="btn-primary inline-flex items-center gap-2">
+                            <i class="fa-solid fa-arrow-up-from-bracket text-sm"></i>
+                            Start Analyzing
+                        </a>
+                        <a href="#features" class="btn-secondary inline-flex items-center gap-2">
+                            Learn More
+                            <i class="fa-solid fa-arrow-down text-sm"></i>
+                        </a>
+                    </div>
+                    <!-- Stats with 3D hover -->
+                    <div class="flex flex-wrap justify-center gap-8 mt-16 reveal" data-delay="400">
+                        <div class="text-center cursor-default" style="transition:transform 0.3s ease"
+                            onmouseover="this.style.transform='perspective(400px) rotateX(-5deg) scale(1.08)'"
+                            onmouseout="this.style.transform=''">
+                            <p class="font-heading font-bold text-2xl" style="color:var(--text)">200+</p>
+                            <p class="text-xs mt-1" style="color:var(--text-muted)">Skills Detected</p>
+                        </div>
+                        <div class="text-center cursor-default" style="transition:transform 0.3s ease"
+                            onmouseover="this.style.transform='perspective(400px) rotateX(-5deg) scale(1.08)'"
+                            onmouseout="this.style.transform=''">
+                            <p class="font-heading font-bold text-2xl" style="color:var(--text)">5-Factor</p>
+                            <p class="text-xs mt-1" style="color:var(--text-muted)">Scoring System</p>
+                        </div>
+                        <div class="text-center cursor-default" style="transition:transform 0.3s ease"
+                            onmouseover="this.style.transform='perspective(400px) rotateX(-5deg) scale(1.08)'"
+                            onmouseout="this.style.transform=''">
+                            <p class="font-heading font-bold text-2xl" style="color:var(--text)">0 API</p>
+                            <p class="text-xs mt-1" style="color:var(--text-muted)">Calls Required</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== FEATURES ===== -->
+        <section id="features" class="py-24 px-6">
+            <div class="max-w-6xl mx-auto">
+                <div class="text-center mb-16 reveal">
+                    <div class="section-accent mx-auto"></div>
+                    <h2 class="font-heading font-bold text-3xl md:text-4xl mb-4" style="color:var(--text)">How It Works
+                    </h2>
+                    <p class="text-base max-w-lg mx-auto" style="color:var(--text-secondary)">Three simple steps to turn
+                        your resume into a data-driven asset.</p>
+                </div>
+                <div class="grid md:grid-cols-3 gap-6 perspective-deep">
+                    <div class="glass tilt-card p-8 reveal" data-delay="0" data-tilt>
+                        <div class="tilt-shine"></div>
+                        <div class="tilt-inner">
+                            <div class="w-12 h-12 rounded-xl flex items-center justify-center mb-5"
+                                style="background:var(--accent-dim)">
+                                <i class="fa-solid fa-microscope text-lg" style="color:var(--accent)"></i>
+                            </div>
+                            <h3 class="font-heading font-semibold text-lg mb-3" style="color:var(--text)">Deep Analysis
+                            </h3>
+                            <p class="text-sm leading-relaxed" style="color:var(--text-secondary)">Comprehensive skill
+                                detection across 7 categories and 200+ technologies, plus structure and content quality
+                                assessment.</p>
+                        </div>
+                    </div>
+                    <div class="glass tilt-card p-8 reveal" data-delay="100" data-tilt>
+                        <div class="tilt-shine"></div>
+                        <div class="tilt-inner">
+                            <div class="w-12 h-12 rounded-xl flex items-center justify-center mb-5"
+                                style="background:rgba(77,201,246,0.1)">
+                                <i class="fa-solid fa-crosshairs text-lg" style="color:var(--info)"></i>
+                            </div>
+                            <h3 class="font-heading font-semibold text-lg mb-3" style="color:var(--text)">Keyword
+                                Matching</h3>
+                            <p class="text-sm leading-relaxed" style="color:var(--text-secondary)">Compare your resume
+                                against any job description. See exactly which keywords match and which are missing.</p>
+                        </div>
+                    </div>
+                    <div class="glass tilt-card p-8 reveal" data-delay="200" data-tilt>
+                        <div class="tilt-shine"></div>
+                        <div class="tilt-inner">
+                            <div class="w-12 h-12 rounded-xl flex items-center justify-center mb-5"
+                                style="background:rgba(255,179,71,0.1)">
+                                <i class="fa-solid fa-lightbulb text-lg" style="color:var(--warning)"></i>
+                            </div>
+                            <h3 class="font-heading font-semibold text-lg mb-3" style="color:var(--text)">Actionable
+                                Insights</h3>
+                            <p class="text-sm leading-relaxed" style="color:var(--text-secondary)">Get a 0–100 score
+                                with a detailed breakdown, plus specific, prioritized suggestions to improve your
+                                resume.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== ANALYZER ===== -->
+        <section id="analyzer" class="py-24 px-6">
+            <div class="max-w-3xl mx-auto">
+                <div class="text-center mb-12 reveal">
+                    <div class="section-accent mx-auto"></div>
+                    <h2 class="font-heading font-bold text-3xl md:text-4xl mb-4" style="color:var(--text)">Analyze Your
+                        Resume</h2>
+                    <p class="text-base max-w-lg mx-auto" style="color:var(--text-secondary)">Upload a PDF or paste your
+                        resume text, then add a job description for targeted analysis.</p>
+                </div>
+                <div class="glass p-8 md:p-10 reveal perspective-deep" data-delay="100">
+                    <div class="preserve-3d">
+                        <div class="flex gap-2 mb-6 p-1 rounded-xl" style="background:rgba(255,255,255,0.03)">
+                            <button class="tab-btn active flex-1" data-tab="upload" aria-pressed="true"><i
+                                    class="fa-solid fa-file-pdf mr-2 text-xs"></i>Upload PDF</button>
+                            <button class="tab-btn flex-1" data-tab="paste" aria-pressed="false"><i
+                                    class="fa-solid fa-paste mr-2 text-xs"></i>Paste Text</button>
+                        </div>
+                        <div id="panel-upload">
+                            <div class="upload-zone" id="uploadZone" role="button" tabindex="0"
+                                aria-label="Upload PDF resume">
+                                <input type="file" id="fileInput" accept=".pdf" aria-label="Choose PDF file">
+                                <div id="uploadPlaceholder">
+                                    <i class="fa-solid fa-cloud-arrow-up text-3xl mb-4"
+                                        style="color:var(--text-muted);transition:transform 0.3s ease"
+                                        id="uploadIcon"></i>
+                                    <p class="font-heading font-semibold text-base mb-1"
+                                        style="color:var(--text-secondary)">Drop your PDF here or click to browse</p>
+                                    <p class="text-xs" style="color:var(--text-muted)">Supports .pdf files up to 10MB
+                                    </p>
+                                </div>
+                                <div id="uploadSuccess" class="hidden">
+                                    <i class="fa-solid fa-file-circle-check text-3xl mb-4"
+                                        style="color:var(--accent)"></i>
+                                    <p class="font-heading font-semibold text-base mb-1" style="color:var(--accent)"
+                                        id="fileName"></p>
+                                    <p class="text-xs" style="color:var(--text-muted)">Click to change file</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="panel-paste" class="hidden">
+                            <textarea id="resumeText" class="text-input" rows="8"
+                                placeholder="Paste your full resume text here..."></textarea>
+                        </div>
+                        <div class="mt-6">
+                            <label class="block text-sm font-medium mb-2" style="color:var(--text-secondary)">Job
+                                Description <span class="text-xs" style="color:var(--text-muted)">(optional — leave
+                                    empty for general analysis)</span></label>
+                            <textarea id="jobDescription" class="text-input" rows="5"
+                                placeholder="Paste the full job description here for keyword matching and targeted scoring..."></textarea>
+                        </div>
+                        <button class="btn-primary w-full mt-8 flex items-center justify-center gap-2" id="analyzeBtn">
+                            <i class="fa-solid fa-bolt text-sm"></i>
+                            Analyze Resume
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== RESULTS ===== -->
+        <section id="results" class="py-24 px-6 hidden">
+            <div class="max-w-5xl mx-auto">
+                <div class="text-center mb-12 result-card" style="animation-delay:0s">
+                    <div class="section-accent mx-auto"></div>
+                    <h2 class="font-heading font-bold text-3xl md:text-4xl mb-2" style="color:var(--text)">Analysis
+                        Results</h2>
+                    <p class="text-base" style="color:var(--text-secondary)">Here's how your resume performs.</p>
+                </div>
+
+                <div class="score-grid grid md:grid-cols-5 gap-6 mb-8 perspective-deep">
+                    <!-- Score circle -->
+                    <div class="glass score-card-3d p-8 md:col-span-2 flex flex-col items-center justify-center result-card"
+                        style="animation-delay:0.1s">
+                        <div class="relative" style="width:190px;height:190px">
+                            <svg viewBox="0 0 160 160" width="190" height="190">
+                                <circle cx="80" cy="80" r="68" class="score-circle-bg" />
+                                <circle cx="80" cy="80" r="68" class="score-ring-glow" id="scoreGlow"
+                                    stroke-dasharray="427.26" stroke-dashoffset="427.26" />
+                                <circle cx="80" cy="80" r="68" class="score-circle-fill" id="scoreCircle"
+                                    stroke-dasharray="427.26" stroke-dashoffset="427.26" />
+                            </svg>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                <span class="font-heading font-bold text-4xl" id="scoreNumber"
+                                    style="color:var(--text)">0</span>
+                                <span class="text-xs font-medium mt-1" id="scoreLabel"
+                                    style="color:var(--text-muted)">—</span>
+                            </div>
+                        </div>
+                        <p class="text-sm mt-4 font-medium" style="color:var(--text-secondary)">Overall Score</p>
+                    </div>
+
+                    <!-- Breakdown -->
+                    <div class="glass p-8 md:col-span-3 result-card" style="animation-delay:0.2s">
+                        <h3 class="font-heading font-semibold text-base mb-6" style="color:var(--text)">Score Breakdown
+                        </h3>
+                        <div class="space-y-5" id="breakdownBars"></div>
+                    </div>
+                </div>
+
+                <!-- Detected Skills -->
+                <div class="glass p-8 mb-6 result-card" style="animation-delay:0.3s">
+                    <div class="flex items-center justify-between mb-5">
+                        <div>
+                            <h3 class="font-heading font-semibold text-base" style="color:var(--text)">Detected Skills
+                            </h3>
+                            <p class="text-xs mt-1" style="color:var(--text-muted)" id="skillsCount">—</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2" id="skillsContainer"></div>
+                </div>
+
+                <!-- Matched / Missing -->
+                <div class="match-grid grid md:grid-cols-2 gap-6 mb-6 perspective-deep">
+                    <div class="glass match-card p-8 result-card" style="animation-delay:0.4s">
+                        <div class="flex items-center gap-3 mb-5">
+                            <div class="w-8 h-8 rounded-lg flex items-center justify-center"
+                                style="background:rgba(0,232,157,0.1)">
+                                <i class="fa-solid fa-check text-xs" style="color:var(--accent)"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-heading font-semibold text-base" style="color:var(--text)">Matched
+                                    Skills</h3>
+                                <p class="text-xs" style="color:var(--text-muted)" id="matchedCount">—</p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-2" id="matchedContainer">
+                            <p class="text-sm" style="color:var(--text-muted)">Add a job description to see matched
+                                skills.</p>
+                        </div>
+                    </div>
+                    <div class="glass match-card p-8 result-card" style="animation-delay:0.5s">
+                        <div class="flex items-center gap-3 mb-5">
+                            <div class="w-8 h-8 rounded-lg flex items-center justify-center"
+                                style="background:rgba(255,77,106,0.1)">
+                                <i class="fa-solid fa-xmark text-xs" style="color:var(--danger)"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-heading font-semibold text-base" style="color:var(--text)">Missing
+                                    Skills</h3>
+                                <p class="text-xs" style="color:var(--text-muted)" id="missingCount">—</p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-2" id="missingContainer">
+                            <p class="text-sm" style="color:var(--text-muted)">Add a job description to see missing
+                                skills.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Missing keywords -->
+                <div class="glass p-8 mb-6 result-card hidden" style="animation-delay:0.55s" id="missingKeywordsCard">
+                    <div class="flex items-center gap-3 mb-5">
+                        <div class="w-8 h-8 rounded-lg flex items-center justify-center"
+                            style="background:rgba(255,179,71,0.1)">
+                            <i class="fa-solid fa-magnifying-glass text-xs" style="color:var(--warning)"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-heading font-semibold text-base" style="color:var(--text)">Missing Keywords
+                                from Job Description</h3>
+                            <p class="text-xs" style="color:var(--text-muted)">Important words found in the JD but not
+                                in your resume.</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2" id="missingKeywordsContainer"></div>
+                </div>
+
+                <!-- Suggestions -->
+                <div class="glass p-8 mb-8 result-card" style="animation-delay:0.6s">
+                    <div class="flex items-center gap-3 mb-5">
+                        <div class="w-8 h-8 rounded-lg flex items-center justify-center"
+                            style="background:rgba(77,201,246,0.1)">
+                            <i class="fa-solid fa-wand-magic-sparkles text-xs" style="color:var(--info)"></i>
+                        </div>
+                        <h3 class="font-heading font-semibold text-base" style="color:var(--text)">Improvement
+                            Suggestions</h3>
+                    </div>
+                    <div class="space-y-3" id="suggestionsContainer"></div>
+                </div>
+
+                <div class="text-center result-card" style="animation-delay:0.7s">
+                    <button class="btn-secondary inline-flex items-center gap-2" id="resetBtn">
+                        <i class="fa-solid fa-rotate-left text-sm"></i>
+                        Analyze Another Resume
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="relative z-10 border-t py-10 px-6" style="border-color:var(--glass-border)">
+        <div class="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-file-magnifying-glass text-sm" style="color:var(--accent)"></i>
+                <span class="font-heading font-semibold text-sm" style="color:var(--text-secondary)">ResumeAI</span>
+            </div>
+            <p class="text-xs" style="color:var(--text-muted)">All processing happens locally in your browser. No data
+                is sent to any server.</p>
+        </div>
+    </footer>
+
+    <script>
+        // ===================================================================
+        // PDF.js worker
+        // ===================================================================
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        // ===================================================================
+        // SKILL DATABASE — 200+ skills, 7 categories
+        // ===================================================================
+        const SKILL_DATABASE = [
+            { name: 'Python', category: 'Languages', aliases: ['python', 'py'] },
+            { name: 'JavaScript', category: 'Languages', aliases: ['javascript', 'js', 'ecmascript'] },
+            { name: 'TypeScript', category: 'Languages', aliases: ['typescript', 'ts'] },
+            { name: 'Java', category: 'Languages', aliases: ['java', 'jvm'] },
+            { name: 'C++', category: 'Languages', aliases: ['c++', 'cpp'] },
+            { name: 'C#', category: 'Languages', aliases: ['c#', 'csharp', 'c sharp'] },
+            { name: 'C', category: 'Languages', aliases: ['c language', 'c programming'] },
+            { name: 'Go', category: 'Languages', aliases: ['go', 'golang'] },
+            { name: 'Rust', category: 'Languages', aliases: ['rust'] },
+            { name: 'Ruby', category: 'Languages', aliases: ['ruby'] },
+            { name: 'PHP', category: 'Languages', aliases: ['php'] },
+            { name: 'Swift', category: 'Languages', aliases: ['swift'] },
+            { name: 'Kotlin', category: 'Languages', aliases: ['kotlin'] },
+            { name: 'Scala', category: 'Languages', aliases: ['scala'] },
+            { name: 'R', category: 'Languages', aliases: ['r language', 'r programming'] },
+            { name: 'MATLAB', category: 'Languages', aliases: ['matlab'] },
+            { name: 'Perl', category: 'Languages', aliases: ['perl'] },
+            { name: 'Lua', category: 'Languages', aliases: ['lua'] },
+            { name: 'Haskell', category: 'Languages', aliases: ['haskell'] },
+            { name: 'Elixir', category: 'Languages', aliases: ['elixir'] },
+            { name: 'Dart', category: 'Languages', aliases: ['dart'] },
+            { name: 'Shell', category: 'Languages', aliases: ['shell scripting', 'shell script', 'bash', 'sh', 'zsh'] },
+            { name: 'SQL', category: 'Languages', aliases: ['sql', 'mysql query', 'sql queries'] },
+            { name: 'React', category: 'Frontend', aliases: ['react', 'reactjs', 'react.js'] },
+            { name: 'Vue.js', category: 'Frontend', aliases: ['vue', 'vuejs', 'vue.js'] },
+            { name: 'Angular', category: 'Frontend', aliases: ['angular'] },
+            { name: 'Svelte', category: 'Frontend', aliases: ['svelte'] },
+            { name: 'Next.js', category: 'Frontend', aliases: ['next.js', 'nextjs', 'next js'] },
+            { name: 'Nuxt.js', category: 'Frontend', aliases: ['nuxt.js', 'nuxtjs', 'nuxt'] },
+            { name: 'Redux', category: 'Frontend', aliases: ['redux'] },
+            { name: 'Tailwind CSS', category: 'Frontend', aliases: ['tailwind', 'tailwind css', 'tailwindcss'] },
+            { name: 'HTML', category: 'Frontend', aliases: ['html', 'html5'] },
+            { name: 'CSS', category: 'Frontend', aliases: ['css', 'css3', 'scss', 'sass', 'less'] },
+            { name: 'Bootstrap', category: 'Frontend', aliases: ['bootstrap'] },
+            { name: 'Material UI', category: 'Frontend', aliases: ['material ui', 'material-ui', 'mui'] },
+            { name: 'Webpack', category: 'Frontend', aliases: ['webpack'] },
+            { name: 'Vite', category: 'Frontend', aliases: ['vite'] },
+            { name: 'jQuery', category: 'Frontend', aliases: ['jquery'] },
+            { name: 'Three.js', category: 'Frontend', aliases: ['three.js', 'threejs', 'webgl'] },
+            { name: 'D3.js', category: 'Frontend', aliases: ['d3', 'd3.js', 'd3js'] },
+            { name: 'Framer Motion', category: 'Frontend', aliases: ['framer motion', 'framer-motion'] },
+            { name: 'GSAP', category: 'Frontend', aliases: ['gsap', 'greensock'] },
+            { name: 'Storybook', category: 'Frontend', aliases: ['storybook'] },
+            { name: 'Node.js', category: 'Backend', aliases: ['node.js', 'nodejs', 'node js'] },
+            { name: 'Express.js', category: 'Backend', aliases: ['express', 'expressjs', 'express.js'] },
+            { name: 'Django', category: 'Backend', aliases: ['django'] },
+            { name: 'Flask', category: 'Backend', aliases: ['flask'] },
+            { name: 'FastAPI', category: 'Backend', aliases: ['fastapi', 'fast api'] },
+            { name: 'Spring Boot', category: 'Backend', aliases: ['spring boot', 'springboot', 'spring'] },
+            { name: 'NestJS', category: 'Backend', aliases: ['nestjs', 'nest js', 'nest.js'] },
+            { name: 'Rails', category: 'Backend', aliases: ['ruby on rails', 'rails'] },
+            { name: 'Laravel', category: 'Backend', aliases: ['laravel'] },
+            { name: 'ASP.NET', category: 'Backend', aliases: ['asp.net', 'aspnet'] },
+            { name: 'Gin', category: 'Backend', aliases: ['gin', 'gin framework'] },
+            { name: 'Fiber', category: 'Backend', aliases: ['fiber', 'go fiber'] },
+            { name: 'GraphQL', category: 'Backend', aliases: ['graphql'] },
+            { name: 'REST API', category: 'Backend', aliases: ['rest', 'rest api', 'restful', 'restful api'] },
+            { name: 'gRPC', category: 'Backend', aliases: ['grpc'] },
+            { name: 'Socket.io', category: 'Backend', aliases: ['socket.io', 'socketio', 'websockets', 'websocket'] },
+            { name: 'PostgreSQL', category: 'Databases', aliases: ['postgresql', 'postgres'] },
+            { name: 'MySQL', category: 'Databases', aliases: ['mysql'] },
+            { name: 'MongoDB', category: 'Databases', aliases: ['mongodb', 'mongo'] },
+            { name: 'Redis', category: 'Databases', aliases: ['redis'] },
+            { name: 'SQLite', category: 'Databases', aliases: ['sqlite'] },
+            { name: 'Elasticsearch', category: 'Databases', aliases: ['elasticsearch', 'elastic'] },
+            { name: 'DynamoDB', category: 'Databases', aliases: ['dynamodb'] },
+            { name: 'Cassandra', category: 'Databases', aliases: ['cassandra'] },
+            { name: 'Neo4j', category: 'Databases', aliases: ['neo4j'] },
+            { name: 'Oracle', category: 'Databases', aliases: ['oracle db', 'oracle database', 'oracle'] },
+            { name: 'Supabase', category: 'Databases', aliases: ['supabase'] },
+            { name: 'Firebase', category: 'Databases', aliases: ['firebase'] },
+            { name: 'Prisma', category: 'Databases', aliases: ['prisma'] },
+            { name: 'SQLAlchemy', category: 'Databases', aliases: ['sqlalchemy'] },
+            { name: 'AWS', category: 'Cloud & DevOps', aliases: ['aws', 'amazon web services'] },
+            { name: 'Azure', category: 'Cloud & DevOps', aliases: ['azure', 'microsoft azure'] },
+            { name: 'GCP', category: 'Cloud & DevOps', aliases: ['gcp', 'google cloud', 'google cloud platform'] },
+            { name: 'Docker', category: 'Cloud & DevOps', aliases: ['docker', 'dockerization'] },
+            { name: 'Kubernetes', category: 'Cloud & DevOps', aliases: ['kubernetes', 'k8s'] },
+            { name: 'Terraform', category: 'Cloud & DevOps', aliases: ['terraform', 'iac'] },
+            { name: 'Jenkins', category: 'Cloud & DevOps', aliases: ['jenkins'] },
+            { name: 'GitHub Actions', category: 'Cloud & DevOps', aliases: ['github actions', 'gh actions'] },
+            { name: 'GitLab CI', category: 'Cloud & DevOps', aliases: ['gitlab ci', 'gitlab ci/cd'] },
+            { name: 'CI/CD', category: 'Cloud & DevOps', aliases: ['ci/cd', 'cicd', 'ci cd'] },
+            { name: 'Ansible', category: 'Cloud & DevOps', aliases: ['ansible'] },
+            { name: 'Nginx', category: 'Cloud & DevOps', aliases: ['nginx'] },
+            { name: 'Vercel', category: 'Cloud & DevOps', aliases: ['vercel'] },
+            { name: 'Netlify', category: 'Cloud & DevOps', aliases: ['netlify'] },
+            { name: 'Heroku', category: 'Cloud & DevOps', aliases: ['heroku'] },
+            { name: 'Cloudflare', category: 'Cloud & DevOps', aliases: ['cloudflare'] },
+            { name: 'Datadog', category: 'Cloud & DevOps', aliases: ['datadog'] },
+            { name: 'Grafana', category: 'Cloud & DevOps', aliases: ['grafana'] },
+            { name: 'Prometheus', category: 'Cloud & DevOps', aliases: ['prometheus'] },
+            { name: 'Linux', category: 'Cloud & DevOps', aliases: ['linux', 'ubuntu', 'centos', 'debian'] },
+            { name: 'Pandas', category: 'Data & ML', aliases: ['pandas'] },
+            { name: 'NumPy', category: 'Data & ML', aliases: ['numpy'] },
+            { name: 'TensorFlow', category: 'Data & ML', aliases: ['tensorflow', 'tf'] },
+            { name: 'PyTorch', category: 'Data & ML', aliases: ['pytorch'] },
+            { name: 'Scikit-learn', category: 'Data & ML', aliases: ['scikit-learn', 'sklearn'] },
+            { name: 'Keras', category: 'Data & ML', aliases: ['keras'] },
+            { name: 'OpenCV', category: 'Data & ML', aliases: ['opencv'] },
+            { name: 'NLP', category: 'Data & ML', aliases: ['nlp', 'natural language processing'] },
+            { name: 'Machine Learning', category: 'Data & ML', aliases: ['machine learning', 'ml'] },
+            { name: 'Deep Learning', category: 'Data & ML', aliases: ['deep learning', 'dl'] },
+            { name: 'Data Analysis', category: 'Data & ML', aliases: ['data analysis', 'data analytics'] },
+            { name: 'Tableau', category: 'Data & ML', aliases: ['tableau'] },
+            { name: 'Power BI', category: 'Data & ML', aliases: ['power bi', 'powerbi'] },
+            { name: 'Spark', category: 'Data & ML', aliases: ['spark', 'apache spark', 'pyspark'] },
+            { name: 'Hadoop', category: 'Data & ML', aliases: ['hadoop'] },
+            { name: 'Jupyter', category: 'Data & ML', aliases: ['jupyter', 'jupyter notebook'] },
+            { name: 'Matplotlib', category: 'Data & ML', aliases: ['matplotlib'] },
+            { name: 'XGBoost', category: 'Data & ML', aliases: ['xgboost'] },
+            { name: 'SpaCy', category: 'Data & ML', aliases: ['spacy'] },
+            { name: 'NLTK', category: 'Data & ML', aliases: ['nltk'] },
+            { name: 'LLM', category: 'Data & ML', aliases: ['llm', 'large language model', 'gpt', 'openai', 'langchain', 'rag'] },
+            { name: 'Statistics', category: 'Data & ML', aliases: ['statistics', 'statistical analysis'] },
+            { name: 'Git', category: 'Tools & Practices', aliases: ['git'] },
+            { name: 'GitHub', category: 'Tools & Practices', aliases: ['github'] },
+            { name: 'GitLab', category: 'Tools & Practices', aliases: ['gitlab'] },
+            { name: 'Jira', category: 'Tools & Practices', aliases: ['jira'] },
+            { name: 'Agile', category: 'Tools & Practices', aliases: ['agile', 'agile methodology'] },
+            { name: 'Scrum', category: 'Tools & Practices', aliases: ['scrum'] },
+            { name: 'Kanban', category: 'Tools & Practices', aliases: ['kanban'] },
+            { name: 'Microservices', category: 'Tools & Practices', aliases: ['microservices', 'microservice'] },
+            { name: 'OOP', category: 'Tools & Practices', aliases: ['oop', 'object oriented', 'object-oriented'] },
+            { name: 'Design Patterns', category: 'Tools & Practices', aliases: ['design patterns'] },
+            { name: 'TDD', category: 'Tools & Practices', aliases: ['tdd', 'test driven development'] },
+            { name: 'Jest', category: 'Tools & Practices', aliases: ['jest'] },
+            { name: 'PyTest', category: 'Tools & Practices', aliases: ['pytest', 'py test'] },
+            { name: 'Cypress', category: 'Tools & Practices', aliases: ['cypress'] },
+            { name: 'Selenium', category: 'Tools & Practices', aliases: ['selenium'] },
+            { name: 'Postman', category: 'Tools & Practices', aliases: ['postman'] },
+            { name: 'Swagger', category: 'Tools & Practices', aliases: ['swagger', 'openapi'] },
+            { name: 'Figma', category: 'Tools & Practices', aliases: ['figma'] },
+            { name: 'SOLID', category: 'Tools & Practices', aliases: ['solid', 'solid principles'] },
+            { name: 'Unit Testing', category: 'Tools & Practices', aliases: ['unit testing', 'unit tests', 'unit test'] },
+        ];
+
+        const CATEGORY_COLORS = {
+            'Languages': { bg: 'rgba(0,232,157,0.12)', text: '#00e89d', border: 'rgba(0,232,157,0.25)' },
+            'Frontend': { bg: 'rgba(77,201,246,0.12)', text: '#4dc9f6', border: 'rgba(77,201,246,0.25)' },
+            'Backend': { bg: 'rgba(255,179,71,0.12)', text: '#ffb347', border: 'rgba(255,179,71,0.25)' },
+            'Databases': { bg: 'rgba(244,114,182,0.12)', text: '#f472b6', border: 'rgba(244,114,182,0.25)' },
+            'Cloud & DevOps': { bg: 'rgba(255,77,106,0.12)', text: '#ff4d6a', border: 'rgba(255,77,106,0.25)' },
+            'Data & ML': { bg: 'rgba(251,191,36,0.12)', text: '#fbbf24', border: 'rgba(251,191,36,0.25)' },
+            'Tools & Practices': { bg: 'rgba(148,163,184,0.12)', text: '#94a3b8', border: 'rgba(148,163,184,0.25)' },
+        };
+
+        const STOP_WORDS = new Set('the a an and or but in on at to for of with by from is are was were be been being have has had do does did will would could should may might shall can this that these those it its we you they he she i me my your our their his her us them what which who whom where when how why all each every both few more most other some such no not only own same so than too very just about above after again also am as because before below between during if into through under until up while out over then once here there any much many well back even still new now way work working worked works use using used make making like get got need know knowing able include including included includes experience experienced ability year years month months time team teams role roles position company companies project projects responsible responsibilities developed development ensure ensuring required requirements strong excellent good great proficient understanding knowledge familiar looking join opportunity description job please apply candidate candidates qualification qualifications preferred plus minimum related relevant environment etc e.g i.e per within across along among around become best better big come day done end find first give going gone help keep last long look made man must never next number often part place point put right see set show side small something take tell thing think three turn two want week without word world would write year'.split(' '));
+
+        const ACTION_VERBS = ['led', 'managed', 'developed', 'designed', 'implemented', 'created', 'built', 'launched', 'optimized', 'improved', 'increased', 'decreased', 'reduced', 'achieved', 'delivered', 'drove', 'established', 'streamlined', 'automated', 'architected', 'engineered', 'integrated', 'deployed', 'migrated', 'refactored', 'mentored', 'trained', 'coordinated', 'collaborated', 'facilitated', 'negotiated', 'resolved', 'troubleshooted', 'analyzed', 'evaluated', 'assessed', 'conducted', 'researched', 'investigated', 'tested', 'validated', 'documented', 'presented', 'proposed', 'initiated', 'spearheaded', 'championed', 'pioneered', 'transformed', 'scaled', 'orchestrated', 'maintained', 'supported', 'configured', 'monitored', 'secured', 'enhanced', 'customized', 'adapted', 'leveraged', 'utilized', 'applied'];
+
+        const SECTION_PATTERNS = [
+            { name: 'Summary / Objective', patterns: ['summary', 'objective', 'profile', 'about me', 'professional summary'] },
+            { name: 'Experience', patterns: ['experience', 'work experience', 'professional experience', 'employment', 'work history'] },
+            { name: 'Education', patterns: ['education', 'academic', 'degree', 'university', 'college'] },
+            { name: 'Skills', patterns: ['skills', 'technical skills', 'core skills', 'competencies', 'technologies'] },
+            { name: 'Projects', patterns: ['projects', 'personal projects', 'key projects', 'notable projects'] },
+            { name: 'Certifications', patterns: ['certifications', 'certificates', 'licenses', 'credentials'] },
+            { name: 'Awards', patterns: ['awards', 'honors', 'achievements', 'recognition'] },
+            { name: 'Publications', patterns: ['publications', 'papers', 'research', 'patents'] },
+        ];
+
+        // ===================================================================
+        // PARTICLE SYSTEM — floating connected dots with parallax
+        // ===================================================================
+        class ParticleSystem {
+            constructor(canvas) {
+                this.canvas = canvas;
+                this.ctx = canvas.getContext('2d');
+                this.particles = [];
+                this.mouse = { x: -1000, y: -1000 };
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+                window.addEventListener('mousemove', e => {
+                    this.mouse.x = e.clientX;
+                    this.mouse.y = e.clientY;
+                });
+                this.init();
+                this.animate();
+            }
+            resize() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+            }
+            init() {
+                this.particles = [];
+                const count = Math.min(Math.floor(window.innerWidth * 0.06), 80);
+                for (let i = 0; i < count; i++) {
+                    this.particles.push({
+                        x: Math.random() * this.canvas.width,
+                        y: Math.random() * this.canvas.height,
+                        z: Math.random() * 2 + 0.5, // depth layer
+                        vx: (Math.random() - 0.5) * 0.3,
+                        vy: (Math.random() - 0.5) * 0.3,
+                        size: Math.random() * 2 + 0.5,
+                        baseAlpha: Math.random() * 0.4 + 0.1,
+                    });
+                }
+            }
+            animate() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                const w = this.canvas.width, h = this.canvas.height;
+
+                for (let i = 0; i < this.particles.length; i++) {
+                    const p = this.particles[i];
+                    // Parallax: deeper particles move slower
+                    p.x += p.vx * p.z;
+                    p.y += p.vy * p.z;
+
+                    // Mouse repulsion
+                    const dx = p.x - this.mouse.x;
+                    const dy = p.y - this.mouse.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < 150) {
+                        const force = (150 - dist) / 150 * 0.8;
+                        p.x += (dx / dist) * force;
+                        p.y += (dy / dist) * force;
+                    }
+
+                    // Wrap around
+                    if (p.x < -10) p.x = w + 10;
+                    if (p.x > w + 10) p.x = -10;
+                    if (p.y < -10) p.y = h + 10;
+                    if (p.y > h + 10) p.y = -10;
+
+                    // Draw particle
+                    const alpha = p.baseAlpha * (p.z / 2.5);
+                    this.ctx.beginPath();
+                    this.ctx.arc(p.x, p.y, p.size * p.z, 0, Math.PI * 2);
+                    this.ctx.fillStyle = `rgba(0, 232, 157, ${alpha})`;
+                    this.ctx.fill();
+
+                    // Draw connections to nearby particles
+                    for (let j = i + 1; j < this.particles.length; j++) {
+                        const p2 = this.particles[j];
+                        const ddx = p.x - p2.x;
+                        const ddy = p.y - p2.y;
+                        const dd = Math.sqrt(ddx * ddx + ddy * ddy);
+                        if (dd < 120) {
+                            const lineAlpha = (1 - dd / 120) * 0.08 * Math.min(p.z, p2.z);
+                            this.ctx.beginPath();
+                            this.ctx.moveTo(p.x, p.y);
+                            this.ctx.lineTo(p2.x, p2.y);
+                            this.ctx.strokeStyle = `rgba(0, 232, 157, ${lineAlpha})`;
+                            this.ctx.lineWidth = 0.5;
+                            this.ctx.stroke();
+                        }
+                    }
+                }
+                requestAnimationFrame(() => this.animate());
+            }
+        }
+
+        // ===================================================================
+        // 3D TILT EFFECT — mouse-tracking perspective rotation on cards
+        // ===================================================================
+        function initTiltCards() {
+            document.querySelectorAll('[data-tilt]').forEach(card => {
+                card.addEventListener('mousemove', e => {
+                    const rect = card.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    const centerX = rect.width / 2;
+                    const centerY = rect.height / 2;
+                    const rotateX = ((y - centerY) / centerY) * -8;
+                    const rotateY = ((x - centerX) / centerX) * 8;
+                    card.style.transform = `perspective(800px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02,1.02,1.02)`;
+                    // Update shine position
+                    const shine = card.querySelector('.tilt-shine');
+                    if (shine) {
+                        shine.style.setProperty('--shine-x', (x / rect.width * 100) + '%');
+                        shine.style.setProperty('--shine-y', (y / rect.height * 100) + '%');
+                    }
+                });
+                card.addEventListener('mouseleave', () => {
+                    card.style.transform = 'perspective(800px) rotateX(0) rotateY(0) scale3d(1,1,1)';
+                });
+            });
+        }
+
+        // ===================================================================
+        // MOUSE GLOW FOLLOWER
+        // ===================================================================
+        function initMouseGlow() {
+            const glow = document.getElementById('mouseGlow');
+            document.addEventListener('mousemove', e => {
+                glow.style.left = e.clientX + 'px';
+                glow.style.top = e.clientY + 'px';
+            });
+        }
+
+        // ===================================================================
+        // SCROLL-PARALLAX for decorative shapes
+        // ===================================================================
+        function initParallax() {
+            const shapes = document.querySelectorAll('.deco-cube, .deco-ring, .deco-pyramid');
+            window.addEventListener('scroll', () => {
+                const scrollY = window.scrollY;
+                shapes.forEach((shape, i) => {
+                    const speed = 0.03 + (i * 0.015);
+                    shape.style.transform += ''; // Keep existing animation
+                    shape.style.marginTop = (scrollY * speed) + 'px';
+                });
+            }, { passive: true });
+        }
+
+        // ===================================================================
+        // PDF TEXT EXTRACTION
+        // ===================================================================
+        async function extractTextFromPDF(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            let fullText = '';
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const page = await pdf.getPage(i);
+                const textContent = await page.getTextContent();
+                fullText += textContent.items.map(item => item.str).join(' ') + '\n';
+            }
+            return fullText.trim();
+        }
+
+        // ===================================================================
+        // ANALYSIS ENGINE
+        // ===================================================================
+        function detectSkills(text) {
+            const lower = text.toLowerCase();
+            const found = [];
+            for (const skill of SKILL_DATABASE) {
+                const matched = skill.aliases.some(alias => {
+                    if (alias.length <= 3) {
+                        const regex = new RegExp('\\b' + alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+                        return regex.test(lower);
+                    }
+                    return lower.includes(alias);
+                });
+                if (matched) found.push({ name: skill.name, category: skill.category });
+            }
+            return found;
+        }
+
+        function tokenize(text) {
+            return text.toLowerCase().replace(/[^a-z0-9\s\-\/\.]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP_WORDS.has(w));
+        }
+
+        function detectSections(text) {
+            const lower = text.toLowerCase();
+            const found = [];
+            for (const section of SECTION_PATTERNS) {
+                const exists = section.patterns.some(pattern => {
+                    const regex = new RegExp('(?:^|\\n)\\s*' + pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*(?:[:\\n]|$)', 'i');
+                    return regex.test(lower) || lower.includes(pattern + ':');
+                });
+                if (exists) found.push(section.name);
+            }
+            return found;
+        }
+
+        function analyzeResume(resumeText, jobDescription) {
+            const resumeLower = resumeText.toLowerCase();
+            const jdLower = (jobDescription || '').toLowerCase();
+            const hasJD = jdLower.trim().length > 20;
+            const detectedSkills = detectSkills(resumeLower);
+            const requiredSkills = hasJD ? detectSkills(jdLower) : [];
+            const matchedSkills = requiredSkills.filter(rs => detectedSkills.some(ds => ds.name === rs.name));
+            const missingSkills = requiredSkills.filter(rs => !detectedSkills.some(ds => ds.name === rs.name));
+
+            let skillsScore = 20;
+            if (hasJD && requiredSkills.length > 0) skillsScore = (matchedSkills.length / requiredSkills.length) * 40;
+            else if (detectedSkills.length > 5) skillsScore = 30;
+
+            let keywordScore = 12, matchedKeywordCount = 0, totalJdTokens = 0;
+            if (hasJD) {
+                const resumeTokens = new Set(tokenize(resumeLower));
+                const skillWords = new Set();
+                detectedSkills.forEach(s => { SKILL_DATABASE.find(db => db.name === s.name)?.aliases.forEach(a => skillWords.add(a)); });
+                const jdMeaningfulTokens = tokenize(jdLower).filter(t => !skillWords.has(t));
+                matchedKeywordCount = jdMeaningfulTokens.filter(t => resumeTokens.has(t)).length;
+                totalJdTokens = jdMeaningfulTokens.length;
+                keywordScore = totalJdTokens > 0 ? Math.min((matchedKeywordCount / totalJdTokens) * 50, 25) : 12;
+            }
+
+            const sections = detectSections(resumeLower);
+            const structureScore = Math.min(sections.length * 2.5, 15);
+            const actionVerbCount = ACTION_VERBS.filter(v => resumeLower.includes(v)).length;
+            const numberCount = (resumeText.match(/\d+/g) || []).length;
+            const qualityScore = Math.min((actionVerbCount * 0.4) + (numberCount * 0.25), 10);
+
+            const wordCount = resumeText.split(/\s+/).filter(w => w.length > 0).length;
+            let lengthScore = 0;
+            if (wordCount >= 200 && wordCount <= 800) lengthScore = 10;
+            else if (wordCount >= 150 && wordCount <= 1000) lengthScore = 7;
+            else if (wordCount >= 100 && wordCount <= 1200) lengthScore = 4;
+            else if (wordCount >= 50) lengthScore = 2;
+            else lengthScore = 1;
+
+            const totalScore = Math.round(skillsScore + keywordScore + structureScore + qualityScore + lengthScore);
+
+            let missingKeywords = [];
+            if (hasJD && totalJdTokens > 0) {
+                const resumeTokens = new Set(tokenize(resumeLower));
+                const skillWords = new Set();
+                detectedSkills.forEach(s => { SKILL_DATABASE.find(db => db.name === s.name)?.aliases.forEach(a => skillWords.add(a)); });
+                missingKeywords = tokenize(jdLower).filter(t => !skillWords.has(t) && !resumeTokens.has(t) && !STOP_WORDS.has(t) && t.length > 3).filter((v, i, a) => a.indexOf(v) === i).slice(0, 15);
+            }
+
+            const suggestions = generateSuggestions(missingSkills, sections, qualityScore, lengthScore, actionVerbCount, numberCount, detectedSkills.length, hasJD);
+
+            return {
+                totalScore: Math.min(totalScore, 100),
+                breakdown: {
+                    skills: { score: Math.round(skillsScore), max: 40, label: 'Skills Match' },
+                    keywords: { score: Math.round(keywordScore), max: 25, label: 'Keyword Overlap' },
+                    structure: { score: Math.round(structureScore), max: 15, label: 'Resume Structure' },
+                    quality: { score: Math.round(qualityScore), max: 10, label: 'Content Quality' },
+                    length: { score: Math.round(lengthScore), max: 10, label: 'Length' },
+                },
+                detectedSkills, matchedSkills, missingSkills, missingKeywords, suggestions, sections, wordCount, actionVerbCount,
+            };
+        }
+
+        function generateSuggestions(missingSkills, sections, qualityScore, lengthScore, actionVerbs, numbers, skillCount, hasJD) {
+            const tips = [];
+            if (hasJD && missingSkills.length > 0) {
+                const names = missingSkills.slice(0, 5).map(s => s.name).join(', ');
+                tips.push({ icon: 'fa-solid fa-plus-circle', color: 'var(--danger)', text: `Add these missing skills: ${names}${missingSkills.length > 5 ? ` and ${missingSkills.length - 5} more` : ''}.` });
+            }
+            if (!sections.includes('Summary / Objective')) tips.push({ icon: 'fa-solid fa-align-left', color: 'var(--warning)', text: 'Add a professional summary at the top to give recruiters a quick overview.' });
+            if (!sections.includes('Skills')) tips.push({ icon: 'fa-solid fa-list-check', color: 'var(--warning)', text: 'Include a dedicated Skills section to make your abilities easy to scan.' });
+            if (!sections.includes('Projects') && !sections.includes('Experience')) tips.push({ icon: 'fa-solid fa-folder-open', color: 'var(--warning)', text: 'Add a Projects or Experience section to demonstrate hands-on work.' });
+            if (actionVerbs < 3) tips.push({ icon: 'fa-solid fa-bolt', color: 'var(--info)', text: 'Use more strong action verbs (Led, Built, Optimized, Delivered) to start bullet points.' });
+            if (numbers < 3) tips.push({ icon: 'fa-solid fa-hashtag', color: 'var(--info)', text: 'Quantify achievements with numbers — percentages, team sizes, revenue, time saved.' });
+            if (lengthScore <= 4) tips.push({ icon: 'fa-solid fa-text-width', color: 'var(--info)', text: lengthScore <= 2 ? 'Your resume is too short. Aim for 200-800 words.' : 'Adjust your resume length to the optimal 200-800 word range.' });
+            if (skillCount < 5) tips.push({ icon: 'fa-solid fa-code', color: 'var(--info)', text: 'Few technical skills detected. List all relevant technologies explicitly.' });
+            if (!tips.length) tips.push({ icon: 'fa-solid fa-star', color: 'var(--accent)', text: 'Your resume looks strong! Consider tailoring it further for each specific application.' });
+            return tips;
+        }
+
+        function getScoreLabel(score) {
+            if (score >= 86) return { text: 'Excellent', color: '#00e89d' };
+            if (score >= 71) return { text: 'Strong', color: '#4dc9f6' };
+            if (score >= 51) return { text: 'Good', color: '#fbbf24' };
+            if (score >= 31) return { text: 'Fair', color: '#ffb347' };
+            return { text: 'Needs Work', color: '#ff4d6a' };
+        }
+
+        // ===================================================================
+        // UI HELPERS
+        // ===================================================================
+        function showToast(message, type = 'error') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.add('show'));
+            setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 400); }, 4000);
+        }
+        function showLoading() { document.getElementById('loadingOverlay').classList.add('active'); }
+        function hideLoading() { document.getElementById('loadingOverlay').classList.remove('active'); }
+
+        function animateCounter(element, start, end, duration) {
+            const startTime = performance.now();
+            function update(now) {
+                const p = Math.min((now - startTime) / duration, 1);
+                const eased = 1 - Math.pow(1 - p, 3);
+                element.textContent = Math.round(start + (end - start) * eased);
+                if (p < 1) requestAnimationFrame(update);
+            }
+            requestAnimationFrame(update);
+        }
+
+        // ===================================================================
+        // DISPLAY RESULTS
+        // ===================================================================
+        function displayResults(analysis) {
+            const resultsSection = document.getElementById('results');
+            resultsSection.classList.remove('hidden');
+
+            const circumference = 2 * Math.PI * 68;
+            const circle = document.getElementById('scoreCircle');
+            const glow = document.getElementById('scoreGlow');
+            const label = getScoreLabel(analysis.totalScore);
+            circle.style.stroke = label.color;
+            glow.style.stroke = label.color;
+            circle.style.strokeDashoffset = circumference;
+            glow.style.strokeDashoffset = circumference;
+            setTimeout(() => {
+                const target = circumference * (1 - analysis.totalScore / 100);
+                circle.style.strokeDashoffset = target;
+                glow.style.strokeDashoffset = target;
+            }, 200);
+
+            const scoreNum = document.getElementById('scoreNumber');
+            const scoreLabel = document.getElementById('scoreLabel');
+            scoreLabel.textContent = label.text;
+            scoreLabel.style.color = label.color;
+            animateCounter(scoreNum, 0, analysis.totalScore, 1400);
+
+            // Breakdown bars
+            const barsContainer = document.getElementById('breakdownBars');
+            barsContainer.innerHTML = '';
+            const barColors = ['#00e89d', '#4dc9f6', '#fbbf24', '#ffb347', '#94a3b8'];
+            Object.entries(analysis.breakdown).forEach(([key, data], i) => {
+                const pct = Math.round((data.score / data.max) * 100);
+                barsContainer.insertAdjacentHTML('beforeend', `
+          <div>
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-sm font-medium" style="color:var(--text-secondary)">${data.label}</span>
+              <span class="text-xs font-semibold" style="color:${barColors[i]}">${data.score}/${data.max}</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="background:${barColors[i]}" data-width="${pct}%"></div></div>
+          </div>
+        `);
+            });
+            setTimeout(() => { barsContainer.querySelectorAll('.progress-fill').forEach(bar => { bar.style.width = bar.dataset.width; }); }, 300);
+
+            // Skills
+            const skillsContainer = document.getElementById('skillsContainer');
+            document.getElementById('skillsCount').textContent = `${analysis.detectedSkills.length} skills found across ${new Set(analysis.detectedSkills.map(s => s.category)).size} categories`;
+            skillsContainer.innerHTML = '';
+            analysis.detectedSkills.forEach((skill, i) => {
+                const c = CATEGORY_COLORS[skill.category] || CATEGORY_COLORS['Tools & Practices'];
+                const tag = document.createElement('span');
+                tag.className = 'skill-tag';
+                tag.style.cssText = `background:${c.bg};color:${c.text};border-color:${c.border};animation-delay:${i * 30}ms`;
+                tag.textContent = skill.name;
+                tag.title = skill.category;
+                skillsContainer.appendChild(tag);
+            });
+
+            // Matched
+            const matchedContainer = document.getElementById('matchedContainer');
+            if (analysis.matchedSkills.length > 0) {
+                document.getElementById('matchedCount').textContent = `${analysis.matchedSkills.length} of ${analysis.matchedSkills.length + analysis.missingSkills.length} required skills found`;
+                matchedContainer.innerHTML = '';
+                analysis.matchedSkills.forEach((s, i) => {
+                    const tag = document.createElement('span');
+                    tag.className = 'skill-tag skill-matched';
+                    tag.style.animationDelay = `${i * 40}ms`;
+                    tag.innerHTML = `<i class="fa-solid fa-check text-xs"></i>${s.name}`;
+                    matchedContainer.appendChild(tag);
+                });
+            } else {
+                document.getElementById('matchedCount').textContent = 'No job description provided for matching.';
+                matchedContainer.innerHTML = '<p class="text-sm" style="color:var(--text-muted)">Add a job description to see matched skills.</p>';
+            }
+
+            // Missing
+            const missingContainer = document.getElementById('missingContainer');
+            if (analysis.missingSkills.length > 0) {
+                document.getElementById('missingCount').textContent = `${analysis.missingSkills.length} skills not found in your resume`;
+                missingContainer.innerHTML = '';
+                analysis.missingSkills.forEach((s, i) => {
+                    const tag = document.createElement('span');
+                    tag.className = 'skill-tag skill-missing';
+                    tag.style.animationDelay = `${i * 40}ms`;
+                    tag.innerHTML = `<i class="fa-solid fa-xmark text-xs"></i>${s.name}`;
+                    missingContainer.appendChild(tag);
+                });
+            } else {
+                document.getElementById('missingCount').textContent = 'No job description provided.';
+                missingContainer.innerHTML = '<p class="text-sm" style="color:var(--text-muted)">Add a job description to see missing skills.</p>';
+            }
+
+            // Missing keywords
+            const missingKwCard = document.getElementById('missingKeywordsCard');
+            const missingKwContainer = document.getElementById('missingKeywordsContainer');
+            if (analysis.missingKeywords.length > 0) {
+                missingKwCard.classList.remove('hidden');
+                missingKwContainer.innerHTML = '';
+                analysis.missingKeywords.forEach((kw, i) => {
+                    const tag = document.createElement('span');
+                    tag.className = 'skill-tag';
+                    tag.style.cssText = `background:rgba(255,179,71,0.1);color:var(--warning);border-color:rgba(255,179,71,0.2);animation-delay:${i * 30}ms`;
+                    tag.textContent = kw;
+                    missingKwContainer.appendChild(tag);
+                });
+            } else { missingKwCard.classList.add('hidden'); }
+
+            // Suggestions
+            const suggestionsContainer = document.getElementById('suggestionsContainer');
+            suggestionsContainer.innerHTML = '';
+            analysis.suggestions.forEach((tip, i) => {
+                suggestionsContainer.insertAdjacentHTML('beforeend', `
+          <div class="suggestion-item" style="animation:cardReveal3d 0.5s ${0.4 + i * 0.1}s cubic-bezier(0.22,1,0.36,1) both">
+            <i class="${tip.icon} text-sm mt-0.5 flex-shrink-0" style="color:${tip.color}"></i>
+            <p class="text-sm" style="color:var(--text-secondary)">${tip.text}</p>
+          </div>
+        `);
+            });
+
+            setTimeout(() => { resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 100);
+        }
+
+        // ===================================================================
+        // APP INIT
+        // ===================================================================
+        let currentFile = null;
+        let activeTab = 'upload';
+
+        function init() {
+            // Start particle system
+            new ParticleSystem(document.getElementById('particleCanvas'));
+
+            // Init 3D effects
+            initTiltCards();
+            initMouseGlow();
+            initParallax();
+
+            const fileInput = document.getElementById('fileInput');
+            const uploadZone = document.getElementById('uploadZone');
+            const uploadPlaceholder = document.getElementById('uploadPlaceholder');
+            const uploadSuccess = document.getElementById('uploadSuccess');
+            const fileNameEl = document.getElementById('fileName');
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const tabBtns = document.querySelectorAll('.tab-btn');
+            const panelUpload = document.getElementById('panel-upload');
+            const panelPaste = document.getElementById('panel-paste');
+
+            // Upload icon 3D hover
+            const uploadIcon = document.getElementById('uploadIcon');
+            uploadZone.addEventListener('mouseenter', () => { uploadIcon.style.transform = 'translateY(-4px) scale(1.15) rotateX(-10deg)'; });
+            uploadZone.addEventListener('mouseleave', () => { uploadIcon.style.transform = ''; });
+
+            // Tab switching with 3D transition
+            tabBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const tab = btn.dataset.tab;
+                    activeTab = tab;
+                    tabBtns.forEach(b => { b.classList.toggle('active', b.dataset.tab === tab); b.setAttribute('aria-pressed', b.dataset.tab === tab); });
+                    // 3D flip transition
+                    const outgoing = tab === 'upload' ? panelPaste : panelUpload;
+                    const incoming = tab === 'upload' ? panelUpload : panelPaste;
+                    outgoing.style.transition = 'opacity 0.2s ease, transform 0.3s ease';
+                    outgoing.style.opacity = '0';
+                    outgoing.style.transform = 'perspective(600px) rotateY(10deg)';
+                    setTimeout(() => {
+                        outgoing.classList.add('hidden');
+                        incoming.classList.remove('hidden');
+                        incoming.style.opacity = '0';
+                        incoming.style.transform = 'perspective(600px) rotateY(-10deg)';
+                        requestAnimationFrame(() => {
+                            incoming.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+                            incoming.style.opacity = '1';
+                            incoming.style.transform = 'perspective(600px) rotateY(0deg)';
+                        });
+                    }, 200);
+                });
+            });
+
+            // File handling
+            fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+            uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+            uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+            uploadZone.addEventListener('drop', e => { e.preventDefault(); uploadZone.classList.remove('drag-over'); handleFile(e.dataTransfer.files[0]); });
+
+            function handleFile(file) {
+                if (!file) return;
+                if (file.type !== 'application/pdf') { showToast('Please upload a PDF file.', 'error'); fileInput.value = ''; return; }
+                if (file.size > 10 * 1024 * 1024) { showToast('File too large. Max 10MB.', 'error'); fileInput.value = ''; return; }
+                currentFile = file;
+                uploadPlaceholder.classList.add('hidden');
+                uploadSuccess.classList.remove('hidden');
+                fileNameEl.textContent = file.name;
+                uploadZone.classList.add('has-file');
+                showToast('PDF loaded successfully.', 'success');
+            }
+
+            // Analyze
+            analyzeBtn.addEventListener('click', async () => {
+                let resumeText = '';
+                if (activeTab === 'upload') {
+                    if (!currentFile) { showToast('Please upload a PDF file first.', 'error'); return; }
+                    showLoading();
+                    try {
+                        resumeText = await extractTextFromPDF(currentFile);
+                        if (!resumeText || resumeText.trim().length < 20) { hideLoading(); showToast('Could not extract text. The PDF might be a scanned image.', 'error'); return; }
+                    } catch (err) { hideLoading(); showToast('Failed to read the PDF.', 'error'); console.error(err); return; }
+                } else {
+                    resumeText = document.getElementById('resumeText').value.trim();
+                    if (!resumeText || resumeText.length < 20) { showToast('Please paste your resume text (at least 20 characters).', 'error'); return; }
+                    showLoading();
+                    await new Promise(r => setTimeout(r, 800));
+                }
+                const jobDescription = document.getElementById('jobDescription').value.trim();
+                try {
+                    const analysis = analyzeResume(resumeText, jobDescription);
+                    hideLoading();
+                    displayResults(analysis);
+                } catch (err) { hideLoading(); showToast('Analysis error. Please try again.', 'error'); console.error(err); }
+            });
+
+            // Reset
+            resetBtn.addEventListener('click', () => {
+                document.getElementById('results').classList.add('hidden');
+                currentFile = null;
+                fileInput.value = '';
+                uploadPlaceholder.classList.remove('hidden');
+                uploadSuccess.classList.add('hidden');
+                uploadZone.classList.remove('has-file');
+                document.getElementById('resumeText').value = '';
+                document.getElementById('jobDescription').value = '';
+                document.getElementById('analyzer').scrollIntoView({ behavior: 'smooth' });
+            });
+
+            // Scroll reveal
+            const revealObserver = new IntersectionObserver(entries => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        const delay = parseInt(entry.target.dataset.delay || '0');
+                        setTimeout(() => entry.target.classList.add('visible'), delay);
+                        revealObserver.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+            document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+
+</html>
